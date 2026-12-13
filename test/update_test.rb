@@ -22,6 +22,34 @@ catalog = [release("2.6.8"), release("2.6.9"), release("2.7.1"), release("4.0.0"
   raise "#{current} #{policy}: expected #{expected.inspect}, got #{actual.inspect}" unless actual&.to_s == expected
 end
 
+def checksums(bundler_line, rack_checksum = "a" * 64)
+  <<~LOCK
+    GEM
+      specs:
+        rack (3.1.0)
+
+    DEPENDENCIES
+      bundler (~> 4.0)
+      rack
+
+    CHECKSUMS
+    #{bundler_line}  rack (3.1.0) sha256=#{rack_checksum}
+
+    BUNDLED WITH
+       4.0.8
+  LOCK
+end
+without_bundler = BundlerUpdate.protected_content(checksums(""))
+[
+  "  bundler (4.1.1) sha256=#{"7" * 64}\n",
+  "  bundler (4.1.1)\n",
+  "  bundler (4.1.1) sha256=#{"7" * 64}\r\n"
+].each do |line|
+  raise "Bundler checksum #{line.inspect} was not ignored" unless BundlerUpdate.protected_content(checksums(line)) == without_bundler
+end
+raise "Gem checksum change was ignored" if BundlerUpdate.protected_content(checksums("", "b" * 64)) == without_bundler
+raise "Bundler dependency change was ignored" if BundlerUpdate.protected_content(checksums("").sub("~> 4.0", "~> 4.1")) == without_bundler
+
 target = Gem::Version.new(ENV.fetch("TEST_BUNDLER"))
 Dir.mktmpdir do |workspace|
   repository = File.realpath(workspace) + "/checkout"
