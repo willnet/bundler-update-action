@@ -30,7 +30,11 @@ module BundlerUpdate
   end
 
   def protected_content(lockfile)
-    lockfile.sub(FOOTER, "").sub(/^PLATFORMS\r?\n(?:  [^\r\n]+\r?\n)+/, "")
+    # The bundler entry is matched only inside CHECKSUMS because DEPENDENCIES can also list bundler with the same indentation.
+    lockfile
+      .sub(FOOTER, "")
+      .sub(/^PLATFORMS\r?\n(?:  [^\r\n]+\r?\n)+/, "")
+      .sub(/^(CHECKSUMS\r?\n(?:  [^\r\n]+\r?\n)*?)  bundler \([^)\r\n]+\)(?: sha256=[0-9a-f]+)?\r?\n/, "\\1")
   end
 
   def update_lockfile(target)
@@ -42,7 +46,7 @@ module BundlerUpdate
     result = File.binread("Gemfile.lock")
     return false if result == original
     unless result[FOOTER, 1] == target.to_s && protected_content(result) == protected_content(original)
-      raise "Bundler changed content outside BUNDLED WITH and PLATFORMS or recorded an unexpected version"
+      raise "Bundler changed content outside BUNDLED WITH, PLATFORMS, and its own checksum or recorded an unexpected version"
     end
     true
   rescue StandardError
